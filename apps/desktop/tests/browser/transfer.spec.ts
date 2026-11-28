@@ -69,8 +69,7 @@ test("选中项发送使用固定ID，进度与取消等待以真实终态为准
   await page.goto("/tests/harness.html");
   await page.getByRole("button",{name:"选择 Alpha.txt",exact:true}).click();
   await page.getByRole("button",{name:"选择 中文 文件.txt",exact:true}).click({modifiers:["Control"]});
-  await page.getByRole("button",{name:"更多操作",exact:true}).click();
-  await page.getByRole("menuitem",{name:"发送到设备",exact:true}).click();
+  await page.getByRole("button",{name:"发送到设备",exact:true}).click();
   const panel=page.getByRole("dialog",{name:"文件互传",exact:true});
   await panel.getByText("手动连接 / 查看设备信息",{exact:true}).click();
   await panel.getByLabel("接收方地址").fill("127.0.0.1:53317");
@@ -91,8 +90,7 @@ test("中断后仅重试未发送的文件，保留已完成及待核对的结�
   await page.getByRole("button", {name:"选择 Alpha.txt",exact:true}).click();
   await page.getByRole("button", {name:"选择 中文 文件.txt",exact:true}).click({modifiers:["Control"]});
   await page.getByRole("button", {name:"选择 Gamma.txt",exact:true}).click({modifiers:["Control"]});
-  await page.getByRole("button", {name:"更多操作",exact:true}).click();
-  await page.getByRole("menuitem", {name:"发送到设备",exact:true}).click();
+  await page.getByRole("button",{name:"发送到设备",exact:true}).click();
   const panel = page.getByRole("dialog", {name:"文件互传",exact:true});
   const fingerprint = "a".repeat(64);
   await panel.getByLabel("粘贴对方的连接信息").fill(`ningmao://receive?address=127.0.0.1%3A53317&fingerprint=${fingerprint}`);

@@ -6,8 +6,7 @@ const code="nm1i_"+"a".repeat(43);
 async function openOutbox(page:Page,query=""){
   await page.goto("/tests/harness.html"+query);
   await page.getByText("Alpha.txt",{exact:true}).click();
-  await page.getByRole("button",{name:"更多操作",exact:true}).click();
-  await page.getByRole("menuitem",{name:"发送到设备",exact:true}).click();
+  await page.getByRole("button",{name:"发送到设备",exact:true}).click();
   const panel=page.getByRole("dialog",{name:"文件互传",exact:true});
   await panel.getByText("连接网页 / 手机 Windows 设备授权（W1）",{exact:true}).click();
   await panel.getByLabel("网页服务 HTTPS 地址").fill("https://test.workers.dev/");

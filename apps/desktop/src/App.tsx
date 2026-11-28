@@ -15,7 +15,7 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, 
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { CopyPlus, PanelsTopLeft, Archive, Trash2, Check, ChevronDown, ClipboardPaste, File, Folder, FolderPlus, GripVertical, Grid2X2, List, MoreHorizontal, Pin, Pencil, Undo2, Redo2, Plus, RefreshCw, Search, Star, X } from "lucide-react";
+import { CopyPlus, PanelsTopLeft, Archive, Trash2, Check, ChevronDown, ClipboardPaste, Eye, File, FileArchive, FileImage, FileText, FileVideo, Folder, FolderPlus, GripVertical, Grid2X2, List, MoreHorizontal, Pin, Pencil, Undo2, Redo2, Plus, RefreshCw, Search, Send, Star, X } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Badge } from "./components/ui/badge";
@@ -29,7 +29,7 @@ import { applyTheme,defaultView,observeTheme,readTheme,readViewMemory,themes,wri
 import { isSortMode,sortItems,sortOptions } from "./sorting";
 import {ShelfFace} from "./orb/ShelfFace";
 import { defaultFilters,filterItems,type ShelfFilters } from "./filters";
-import {cachedThumbnail,documents,images,mayPrefetch,queueThumbnail,thumbnailKinds} from "./thumbnails";
+import {cachedThumbnail,documents,images,mayPrefetch,queueThumbnail,thumbnailKinds,videos} from "./thumbnails";
 
 const collision: CollisionDetection = args => { const hits=pointerWithin(args); return hits.length ? hits : closestCenter(args); };
 const ChatPanel=lazy(()=>import("./components/ChatPanel").then(module=>({default:module.ChatPanel})));
@@ -39,6 +39,16 @@ const activeStatus=(s:string) => ["queued","copying"].includes(s);
 const sizes=(n:number) => n>=1024*1024 ? `${(n/1024/1024).toFixed(1)} MB` : n>=1024 ? `${(n/1024).toFixed(1)} KB` : `${n} B`;
 const states: Record<string,string>={ normal:"正常",missing:"引用失效",unreadable:"无法读取",unsupported:"不支持的链接" };
 const jobStates: Record<string,string>={queued:"等待中",copying:"进行中",completed:"已完成",partial:"部分完成",failed:"失败",cancelled:"已取消",interrupted:"上次中断"};
+const archiveKinds = new Set(["zip","rar","7z","tar","gz"]);
+const textKinds = new Set(["txt","md","log","csv","json"]);
+function fileGlyph(kind:string) {
+  if(kind==="folder")return {Icon:Folder,tone:"folder"};
+  if(images.includes(kind))return {Icon:FileImage,tone:"image"};
+  if(videos.includes(kind))return {Icon:FileVideo,tone:"video"};
+  if(archiveKinds.has(kind))return {Icon:FileArchive,tone:"archive"};
+  if(textKinds.has(kind)||documents.includes(kind))return {Icon:FileText,tone:"text"};
+  return {Icon:File,tone:"file"};
+}
 function Thumb({item,backend,paused=false,selected=false,size=80}:{item:Item;backend:Backend;paused?:boolean;selected?:boolean;size?:number}) {
   const [result,setResult]=useState<{item:Item;url:string|null}|null>(null);
   const host=useRef<HTMLDivElement>(null);
@@ -56,7 +66,11 @@ function Thumb({item,backend,paused=false,selected=false,size=80}:{item:Item;bac
     if(host.current)observer.observe(host.current);
     return ()=>{observer.disconnect();controller?.abort();};
   },[backend,item,paused]);
-  return <div ref={host} className="thumb" style={{width:size,height:size}}>{thumb ? <img className="asset-thumbnail" src={thumb} alt="" decoding="async"/> : item.kind==="folder" ? <Folder size={size*.6}/> : documents.includes(item.kind)?<span className="document-icon" data-kind={item.kind}><File size={size*.6}/><b>{item.kind.toUpperCase()}</b></span>:<File size={size*.6}/>}</div>;
+  const {Icon,tone}=fileGlyph(item.kind);
+  return <div ref={host} className="thumb" style={{width:size,height:size}}>
+    {thumb ? <img className="asset-thumbnail" src={thumb} alt="" decoding="async"/> :
+      <span className="file-kind-glyph" data-tone={tone} aria-hidden="true"><Icon size={Math.round(size*.48)} strokeWidth={1.65}/></span>}
+  </div>;
 }
 type SelectionKeys={ctrlKey?:boolean;metaKey?:boolean;shiftKey?:boolean};
 function Asset({item,backend,paused,selected,list,size,disabled,select,inspect,open,drag,tag,remove}:{item:Item;backend:Backend;paused:boolean;selected:boolean;list:boolean;size:number;disabled:boolean;select:(keys:SelectionKeys)=>void;inspect:()=>void;open:()=>void;drag:()=>void;tag:()=>void;remove:()=>void;bound:boolean}) {
@@ -254,6 +268,13 @@ export default function App({backend,native,detachedShelfId}:{backend:Backend;na
   duplicateData.current=duplicateFingerprint;
   useEffect(()=>{if(duplicateResultRef.current){setDuplicateResult(null);setMessage("文件或选择已变化，请重新比较。");}const run=duplicateRun.current;if(run && (run.key!==selectionKey || run.items!==duplicateFingerprint))void cancelDuplicate("changed");},[selectionKey,duplicateFingerprint]);
   const current=chosen.find(i=>i.id===selected) || chosen[0],dragItem=data.items.find(i=>i.id===dragging);
+  const selectedFiles=chosen.filter(item=>item.status==="normal"&&item.kind!=="folder");
+  const canSend=chosen.length>0&&chosen.length<=16&&selectedFiles.length===chosen.length;
+  const canPreview=chosen.length===1&&selectedFiles.length===1;
+  function openTransfer(mode:TransferMode,files:TransferSelection["files"]=[],showAccount=false) {
+    setTransferLoaded(true);
+    setTransfer({open:true,mode,showAccount,selection:{shelf_id:shelfId,files}});
+  }
   function select(id:number,keys:SelectionKeys={}){
     setSelection(previous=>{const visibleIds=visible.map(i=>i.id),visibleSet=new Set(visibleIds),ids=previous.ids.filter(id=>visibleSet.has(id)),add=keys.ctrlKey || keys.metaKey;
       if(keys.shiftKey && previous.anchor!==null && visibleIds.includes(previous.anchor)){const a=visibleIds.indexOf(previous.anchor),b=visibleIds.indexOf(id),range=visibleIds.slice(Math.min(a,b),Math.max(a,b)+1);return {ids:add?[...new Set([...ids,...range])]:range,anchor:previous.anchor,focus:id};}
@@ -372,7 +393,7 @@ export default function App({backend,native,detachedShelfId}:{backend:Backend;na
   useEffect(()=>{
     const fn=(e:KeyboardEvent)=>{
       if(e.defaultPrevented || e.isComposing || (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable],.drag-handle,[role=dialog],[role=menu]"))) return;
-      if(e.key===" " && current) {e.preventDefault();setPreview(true);}
+      if(e.key===" " && current && !(e.target instanceof HTMLElement && e.target.closest("[data-file-actions]"))) {e.preventDefault();setPreview(true);}
       if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="a" && e.target instanceof HTMLElement && e.target.closest('.file-scroll')){e.preventDefault();marquee(visible.map(i=>i.id));}
       if(e.key==="Escape") {if(!preview && !details)setSelected(null);setPreview(false);setDetails(false);}
       if(e.key==="Delete" && chosen.length && !e.repeat && e.target instanceof HTMLElement && e.target.closest('.file-scroll')){e.preventDefault();void perform(async()=>{try{const ids=chosen.map(i=>i.id);if(backend.removeReferences)await backend.removeReferences(ids);else for(const id of ids)await backend.remove(id);}finally{await refresh();}setSelected(null);setMessage("选中项已移入柠猫回收站，原文件保留。");});}
@@ -433,23 +454,17 @@ export default function App({backend,native,detachedShelfId}:{backend:Backend;na
       <span className="titlebar-drag-space" aria-hidden="true"/>
       <Button variant="ghost" size="icon" aria-label="撤销" title={history?.undo?`撤销 ${history.undo}`:"撤销"} disabled={!history?.undo||historyBusy||busy||hover||!!dragging} onClick={()=>void perform(()=>applyHistory(false))}><Undo2 size={16}/></Button>
       <Button variant="ghost" size="icon" aria-label="重做" title={history?.redo?`重做 ${history.redo}`:"重做"} disabled={!history?.redo||historyBusy||busy||hover||!!dragging} onClick={()=>void perform(()=>applyHistory(true))}><Redo2 size={16}/></Button>
-      {detachedShelfId===undefined&&<><Button variant="ghost" size="icon" aria-label="拆出当前文件架" title="拆出当前文件架" disabled={!native||busy||!shelf||(childWindows.length>=9&&!detachedIds.includes(shelfId))} onClick={()=>void perform(()=>backend.desktopDetach(shelfId))}><CopyPlus size={16}/></Button><Button variant="ghost" size="icon" aria-label="全部收回子窗口" title="全部收回子窗口" disabled={!native||busy||!childWindows.length} onClick={()=>void perform(async()=>{for(const w of childWindows)await backend.desktopMerge(w.shelf_id);})}><PanelsTopLeft size={16}/></Button></>}
-      <Button variant="ghost" size="icon" disabled={!native||loading||!shelf||busy||!!running} aria-label="刷新当前文件架" title="刷新当前文件架" onClick={()=>void perform(async()=>{await refresh();})}><RefreshCw size={16}/></Button>
+      <Button variant="ghost" size="icon" disabled={!native||loading||!shelf||busy||!!running} aria-label="刷新当前文件架" title="刷新当前文件架" onClick={()=>void perform(async()=>{await refresh();setMessage("已刷新文件状态。");})}><RefreshCw size={16}/></Button>
       <ShelfMenu label="更多操作" centered account={detachedShelfId===undefined&&backend.transfer?.roomAvailable?()=>{
-        setTransferLoaded(true);
-        setTransfer({open:true,mode:"room",showAccount:true,selection:{shelf_id:shelfId,files:[]}});
+        openTransfer("room",[],true);
       }:undefined} settings={<><HistoryCapacity capacity={history?.capacity??100} onSave={backend.historyCapacity?async capacity=>{setHistory(await backend.historyCapacity!(capacity));}:undefined}/>        <DropdownMenu.Label>应用主题</DropdownMenu.Label><DropdownMenu.RadioGroup value={theme} onValueChange={value=>setTheme(value as Theme)}>{Object.entries(themes).map(([key,label])=><DropdownMenu.RadioItem key={key} value={key}>{label}主题<DropdownMenu.ItemIndicator><Check size={14}/></DropdownMenu.ItemIndicator></DropdownMenu.RadioItem>)}</DropdownMenu.RadioGroup></>} open={moreOpen} onOpenChange={open=>{if(open)setDisplayOptions(true);setMoreOpen(open);}} trigger={<Button variant="ghost" size="icon" ref={moreButton} aria-label="更多操作" title="更多操作"><MoreHorizontal size={18}/></Button>}>
         <DropdownMenu.Group aria-label="收集与搜索"><DropdownMenu.Item disabled={!native||loading||!shelf||busy||!!running} onSelect={()=>void perform(async()=>receive(await backend.chooseFiles()))}><Plus size={16}/><span>添加文件</span></DropdownMenu.Item>
 <DropdownMenu.Item onSelect={()=>openGlobalSearch(moreButton.current)}><Search size={16}/><span>{detachedShelfId!==undefined?"搜索当前文件架":"跨文件架搜索"}</span><kbd aria-hidden="true">Ctrl+K</kbd></DropdownMenu.Item>
 <DropdownMenu.Item disabled={!native || loading || !shelf || busy || !!running || !backend.clipboardFiles} aria-description="粘贴资源管理器中复制的文件；截图请按 Ctrl+V" onSelect={()=>void pasteFiles()}><ClipboardPaste size={16}/><span>粘贴文件</span><kbd aria-hidden="true">Ctrl+V</kbd></DropdownMenu.Item>
-{backend.transfer?.roomAvailable&&<DropdownMenu.Item onSelect={()=>{
-  const files=chosen.every(item=>item.status==="normal"&&item.kind!=="folder")?chosen.map(({id,name,bytes})=>({id,name,bytes})):[];
-  setTransferLoaded(true);
-  setTransfer({open:true,mode:"room",selection:{shelf_id:shelfId,files}});
-}}>临时互传区</DropdownMenu.Item>}
+{backend.transfer?.roomAvailable&&<DropdownMenu.Item onSelect={()=>openTransfer("room",
+  selectedFiles.length===chosen.length?selectedFiles.map(({id,name,bytes})=>({id,name,bytes})):[])}>临时互传区</DropdownMenu.Item>}
 </DropdownMenu.Group>
         {chosen.length>0&&<><DropdownMenu.Separator/><DropdownMenu.Group aria-label="选中文件">
-{backend.transfer&&chosen.length>0&&<DropdownMenu.Item disabled={chosen.length>16||chosen.some(item=>item.status!=="normal"||item.kind==="folder")} onSelect={()=>{setTransferLoaded(true);setTransfer({open:true,mode:"send",selection:{shelf_id:shelfId,files:chosen.map(({id,name})=>({id,name}))}});}}>发送到设备</DropdownMenu.Item>}
 <DropdownMenu.Item disabled={!native || !chosen.length || busy} onSelect={()=>{setCopyIds(chosen.map(i=>i.id));setCopyTarget(readDraft(`${draftScope}:copy-target`,catalog.find(s=>s.id!==shelfId && s.kind!=="bound")?.id || 0));setFormError("");setCopyTo(true);}}>复制选中引用到其他架</DropdownMenu.Item>
 {chosen.length>=2 && <DropdownMenu.Item disabled={!backend.analyzeDuplicates || duplicateBusy || chosen.length>32 || chosen.some(i=>i.status!=="normal" || i.kind==="folder")} onSelect={()=>void analyzeSelected()}>{duplicateBusy?"正在比较文件…":chosen.length>32?"比较内容（最多 32 项）":chosen.some(i=>i.status!=="normal" || i.kind==="folder")?"比较内容（请选择正常文件）":"比较选中文件内容"}</DropdownMenu.Item>}
 <DropdownMenu.Item disabled={!backend.planSystemRecycle || !chosen.length || chosen.some(i=>i.status!=="normal") || busy || !!running} onSelect={()=>setSystemRecycleIds(chosen.map(i=>i.id))}>将选中真实文件移入 Windows 回收站…</DropdownMenu.Item>
@@ -467,11 +482,10 @@ export default function App({backend,native,detachedShelfId}:{backend:Backend;na
 
         </DropdownMenu.Group>}
 <DropdownMenu.Item onSelect={()=>setFiltersOpen(true)}><Search size={16}/>筛选文件</DropdownMenu.Item>
-<DropdownMenu.Item disabled={loading} onSelect={()=>void perform(async()=>{await refresh();setMessage("已刷新文件状态。");})}><RefreshCw size={16}/>刷新文件状态</DropdownMenu.Item>
 </DropdownMenu.Group>
         <DropdownMenu.Separator/>
         <DropdownMenu.Group aria-label="工具与记录">
-{backend.transfer&&<DropdownMenu.Item onSelect={()=>{setTransferLoaded(true);setTransfer({open:true,mode:"receive",selection:{shelf_id:shelfId,files:[]}});}}>文件互传</DropdownMenu.Item>}
+{backend.transfer&&<DropdownMenu.Item onSelect={()=>openTransfer("receive")}>文件互传</DropdownMenu.Item>}
 {backend.chat&&<DropdownMenu.Item onSelect={()=>{setChatLoaded(true);setChatOpen(true);}}>AI 对话</DropdownMenu.Item>}
 <DropdownMenu.Item onSelect={()=>setTasks(true)}>任务记录</DropdownMenu.Item>
 <DropdownMenu.Item onSelect={()=>setRecycleOpen(true)}><Trash2 size={16}/>柠猫回收站</DropdownMenu.Item>
@@ -480,7 +494,14 @@ export default function App({backend,native,detachedShelfId}:{backend:Backend;na
         <DropdownMenu.Separator/>
         <DropdownMenu.Group aria-label="窗口">
 <DropdownMenu.Item disabled={!native || loading || !shelf || busy} onSelect={()=>void perform(collapseShelf)}>收起到悬浮入口</DropdownMenu.Item>
-<DropdownMenu.Item disabled={!native || loading || !shelf || busy} onSelect={()=>void perform(()=>detachedShelfId===undefined?backend.desktopDetach(shelfId):backend.desktopMerge(shelfId))}>{detachedShelfId===undefined?"拆分为独立窗口":"合并回主窗口"}</DropdownMenu.Item>
+<DropdownMenu.Item disabled={!native || loading || !shelf || busy ||
+  (detachedShelfId===undefined&&childWindows.length>=9&&!detachedIds.includes(shelfId))}
+  onSelect={()=>void perform(()=>detachedShelfId===undefined?backend.desktopDetach(shelfId):backend.desktopMerge(shelfId))}>
+  <CopyPlus size={16}/>{detachedShelfId===undefined?"拆分为独立窗口":"合并回主窗口"}
+</DropdownMenu.Item>
+{detachedShelfId===undefined&&childWindows.length>0&&<DropdownMenu.Item disabled={!native||busy} onSelect={()=>void perform(async()=>{
+  for(const child of childWindows)await backend.desktopMerge(child.shelf_id);
+})}><PanelsTopLeft size={16}/>全部收回子窗口</DropdownMenu.Item>}
 {detachedShelfId===undefined && <DropdownMenu.Item disabled={!native} onSelect={()=>void perform(()=>backend.desktopDisable())}>关闭悬浮入口</DropdownMenu.Item>}
 <DropdownMenu.CheckboxItem disabled={!native} checked={topmost} onCheckedChange={()=>void perform(async()=>setTopmost(await backend.topmost()))}><Pin size={16}/>窗口置顶<DropdownMenu.ItemIndicator><Check size={14}/></DropdownMenu.ItemIndicator></DropdownMenu.CheckboxItem>
 </DropdownMenu.Group>
@@ -490,7 +511,9 @@ export default function App({backend,native,detachedShelfId}:{backend:Backend;na
       <WindowControls backend={backend} onError={setError} label={detachedShelfId!==undefined?"收回子窗口":shelf?"收起文件架":"关闭空文件架"} disabled={!native || loading || busy || !!dragging || hover} onCollapse={()=>void perform(collapseShelf)}/>
     </header>
     <div className="shelf-search" data-no-window-drag><Search size={16}/><Input ref={searchInput} aria-label="搜索文件" placeholder="搜索当前文件架" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Escape" && !e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();closeSearch();}}}/>{query?<Button variant="ghost" size="icon" aria-label="清除搜索" onClick={closeSearch}><X size={14}/></Button>:<kbd aria-hidden="true">Ctrl F</kbd>}</div>
-    <div className="shelf-context" hidden={!filtered&&chosen.length<=1&&!chosen.some(i=>i.status!=="normal")} data-dropping={hover}><div className="selection-actions">{chosen.length>1 && <span className="selection-count" aria-label="已选数量" role="status">{chosen.length} 项</span>}{filtered && <Button variant="ghost" size="sm" className="filter-clear" aria-label="清除筛选" title="已启用文件筛选，点击清除" onClick={()=>setFilters(defaultFilters)}>已筛选<X size={12}/></Button>}{current && <>{chosen.some(i=>i.status!=="normal")&&<><Button variant="ghost" size="icon" aria-label="清理选中引用" title="移入柠猫回收站，保留原文件" disabled={busy||!!running} onClick={()=>void perform(async()=>{const ids=chosen.map(i=>i.id);if(backend.removeReferences)await backend.removeReferences(ids);else for(const id of ids)await backend.remove(id);setSelected(null);await refresh();})}><Trash2 size={14}/></Button>{chosen.length===1&&<Button variant="ghost" size="sm" onClick={()=>{setDetails(true);}}>更新引用</Button>}</>}</>}</div></div>
+    <div className="shelf-context" hidden={!filtered} data-dropping={hover}>
+      <div className="selection-actions"><Button variant="ghost" size="sm" className="filter-clear" aria-label="清除筛选" title="已启用文件筛选，点击清除" onClick={()=>setFilters(defaultFilters)}>已筛选<X size={12}/></Button></div>
+    </div>
     </div>
 
     {preferenceWarning && <div className="error-bar" role="alert"><span>{preferenceWarning}</span><Button variant="ghost" size="icon" aria-label="关闭设置提示" onClick={()=>{setViewWarning("");setThemeWarning("");}}><X size={15}/></Button></div>}
@@ -506,7 +529,31 @@ export default function App({backend,native,detachedShelfId}:{backend:Backend;na
         {visible.length?<VirtualFiles revealItem={revealItem} revealed={()=>setRevealItem(null)} items={visible} backend={backend} paused={preview||(shaping&&shapeClosing.current)} selected={chosen.map(i=>i.id)} list={list} size={size} disabled={sort!=="manual" || !!query || filtered} bound={!!bound} select={select} marquee={marquee} inspect={id=>{if(!chosen.some(i=>i.id===id))setSelected(id);setDetails(true);}} open={id=>void open(id)} drag={drag} tag={item=>void tag(item)} remove={id=>void remove(id)}/>:<div className="empty-state"><Folder size={32}/><h2>{!shelf?"主窗口暂无文件架":query || filtered?"没有匹配的文件":bound?"拖入文件，安全复制":"拖入文件，添加引用"}</h2><p>{!shelf?"可从左上菜单新建文件架，或将独立文件架合并回来":filtered?"更改筛选或搜索名称":query?"试试其他名称":bound?"重名自动编号，保留原文件":"拖入文件或从菜单添加"}</p>{!shelf&&<div className="empty-actions"><Button onClick={()=>{openShelfForm();}}>新建文件架</Button><Button variant="outline" onClick={()=>setRecycleOpen(true)}>从回收站恢复</Button></div>}{(query || filtered) && <Button variant="outline" onClick={()=>{setQuery("");setFilters(defaultFilters);}}>{filtered?query?"清除筛选和搜索":"清除筛选":"清除搜索"}</Button>}</div>}
         <DragOverlay>{dragItem && <div className="drag-preview" data-testid="drag-preview"><Thumb item={dragItem} backend={backend} size={45}/><span>{dragItem.name}</span><small>调整引用顺序</small></div>}</DragOverlay>
       </DndContext>}
-    </main>{inline && current && <aside className="inspector"><header><h2>文件详情</h2><Button variant="ghost" size="icon" aria-label="关闭详情" onClick={()=>setDetails(false)}><X size={15}/></Button></header>{detail}</aside>}</div><div className="window-status-strip" aria-hidden="true"/>
+    </main>{inline && current && <aside className="inspector"><header><h2>文件详情</h2><Button variant="ghost" size="icon" aria-label="关闭详情" onClick={()=>setDetails(false)}><X size={15}/></Button></header>{detail}</aside>}</div>
+    <div className="window-status-strip">
+      {current&&!hover&&!dragging&&<div className="shelf-file-actions" data-file-actions role="group" aria-label="选中文件操作">
+        <div className="shelf-action-summary">
+          {chosen.length>1 ? <><span className="selection-count" aria-label="已选数量" role="status">{chosen.length} 项</span>
+            {backend.transfer&&chosen.length>16&&<small>一次最多发送 16 项</small>}</>
+            : <><strong>{current.name}</strong><small>{current.status==="normal"?current.kind==="folder"?"文件夹":sizes(current.bytes):states[current.status]}</small></>}
+        </div>
+        <div className="shelf-action-controls">
+          {canPreview&&<Button variant="ghost" size="sm" aria-label="预览选中文件" onClick={()=>setPreview(true)}><Eye size={14}/>预览</Button>}
+          {backend.transfer&&canSend&&<Button variant="secondary" size="sm" aria-label="发送到设备"
+            onClick={()=>openTransfer("send",selectedFiles.map(({id,name,bytes})=>({id,name,bytes})))}><Send size={14}/>发送</Button>}
+          {chosen.some(item=>item.status!=="normal")&&<>
+            <Button variant="ghost" size="icon" aria-label="清理选中引用" title="移入柠猫回收站，保留原文件" disabled={busy||!!running}
+              onClick={()=>void perform(async()=>{
+                const ids=chosen.map(item=>item.id);
+                if(backend.removeReferences)await backend.removeReferences(ids);else for(const id of ids)await backend.remove(id);
+                setSelected(null);
+                await refresh();
+              })}><Trash2 size={14}/></Button>
+            {chosen.length===1&&<Button variant="ghost" size="sm" onClick={()=>setDetails(true)}>更新引用</Button>}
+          </>}
+        </div>
+      </div>}
+    </div>
     {running && <button className="compact-progress" aria-label="查看任务" onClick={()=>setTasks(true)}><span>{progress?`复制中 ${progress.file_index}/${progress.file_count}`:"任务进行中"}</span><progress aria-label="当前文件复制进度" value={progress?.bytes || 0} max={Math.max(1,progress?.total || 1)}/><span>查看</span></button>}
     <footer className={`file-status ${feedback && !running && !error && !preferenceWarning?"status-toast":"sr-only"}`} role="status">{message}</footer>
     <Sheet open={!!duplicateResult} onOpenChange={value=>{if(!value)setDuplicateResult(null);}}><SheetContent className="details-sheet" showCloseButton={false}><SheetClose asChild><Button className="sheet-dismiss" variant="ghost" size="icon" aria-label="关闭重复分析"><X size={16}/></Button></SheetClose><SheetHeader><SheetTitle>重复文件分析</SheetTitle><SheetDescription>仅比较所选文件，原文件和引用均不改变。</SheetDescription></SheetHeader>{duplicateResult && <div className="file-details duplicate-results">{duplicateResult.report.same_entity.length>0 && <section><h3>同一文件的多个引用</h3>{duplicateResult.report.same_entity.map((group,index)=><p key={index}>{group.map(id=>duplicateResult.names[id]).join("、")}</p>)}</section>}{duplicateResult.report.duplicate_contents.length>0 && <section><h3>不同文件，内容相同</h3>{duplicateResult.report.duplicate_contents.map((group,index)=><p key={index}>{group.map(entity=>entity.map(id=>duplicateResult.names[id]).join(" / ")).join("、")}</p>)}</section>}{!duplicateResult.report.same_entity.length && !duplicateResult.report.duplicate_contents.length && <p>所选文件没有发现相同内容或同一文件的多个引用。</p>}</div>}</SheetContent></Sheet>

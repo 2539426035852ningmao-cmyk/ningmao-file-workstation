@@ -88,5 +88,5 @@ for(const theme of ['light','dark','blue'])test(`紧凑菜单与圆角虚化 ${t
  const first=await menu.boundingBox();expect(first!.width).toBeLessThanOrEqual(400);expect(first!.height).toBeLessThanOrEqual(380);
  const overlay=page.locator('.shelf-menu-backdrop');expect(await overlay.evaluate(e=>getComputedStyle(e).backdropFilter)).toBe('blur(1.95px)');expect(await overlay.evaluate(e=>getComputedStyle(e).clipPath)).toContain('round 20px');
  await page.getByRole('menuitem',{name:'设置',exact:true}).click();const second=await menu.boundingBox();expect(second!.width).toBe(first!.width);expect(second!.height).toBe(first!.height);
- await expect(page.getByRole('menuitem',{name:'账户 预留',exact:true})).toBeDisabled();
+ await expect(page.getByRole("menuitem",{name:/^(账户|升级).*预留/})).toHaveCount(0);
 });

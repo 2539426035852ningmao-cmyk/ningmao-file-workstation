@@ -3,8 +3,7 @@ import {test,expect} from '@playwright/test';
 test('浏览器分享提供直达接收链接，停止后移除失效链接',async({page})=>{
  await page.goto('/tests/harness.html?browser-share');
  await page.getByText('Alpha.txt',{exact:true}).click();
- await page.getByRole('button',{name:'更多操作',exact:true}).click();
- await page.getByRole('menuitem',{name:'发送到设备',exact:true}).click();
+ await page.getByRole("button",{name:"发送到设备",exact:true}).click();
  await page.getByText('浏览器分享测试（仅本机）',{exact:true}).click();
  await page.getByRole('button',{name:'创建浏览器分享',exact:true}).click();
  const link=page.getByLabel('浏览器接收链接',{exact:true});
@@ -48,8 +47,7 @@ test('零选择可以直接返回选文件，测试分享默认收起',async({pa
 test('连接信息一次粘贴填好地址指纹，不自动发送',async({page})=>{
  await page.goto('/tests/harness.html');
  await page.getByText('Alpha.txt',{exact:true}).click();
- await page.getByRole('button',{name:'更多操作',exact:true}).click();
- await page.getByRole('menuitem',{name:'发送到设备',exact:true}).click();
+ await page.getByRole("button",{name:"发送到设备",exact:true}).click();
  await page.getByLabel('粘贴对方的连接信息').fill('ningmao://receive?address=127.0.0.1%3A53317&fingerprint='+ 'a'.repeat(64));
  await expect(page.getByLabel('接收方地址',{exact:true})).toHaveValue('127.0.0.1:53317');
  await expect(page.getByLabel('证书指纹',{exact:true})).toHaveValue('a'.repeat(64));
@@ -64,8 +62,7 @@ test('连接信息一次粘贴填好地址指纹，不自动发送',async({page}
 test('找不到附近设备时可直接转到粘贴连接信息',async({page})=>{
  await page.goto('/tests/harness.html');
  await page.getByText('Alpha.txt',{exact:true}).click();
- await page.getByRole('button',{name:'更多操作',exact:true}).click();
- await page.getByRole('menuitem',{name:'发送到设备',exact:true}).click();
+ await page.getByRole("button",{name:"发送到设备",exact:true}).click();
  await page.getByRole('button',{name:'使用连接信息',exact:true}).press('Enter');
  await expect(page.getByLabel('粘贴对方的连接信息')).toBeFocused();
  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual([]);
@@ -74,8 +71,7 @@ test('找不到附近设备时可直接转到粘贴连接信息',async({page})=>
 test('附近设备单击选中后可发送，无需填写地址',async({page})=>{
  await page.goto('/tests/harness.html?nearby');
  await page.getByText('Alpha.txt',{exact:true}).click();
- await page.getByRole('button',{name:'更多操作',exact:true}).click();
- await page.getByRole('menuitem',{name:'发送到设备',exact:true}).click();
+ await page.getByRole("button",{name:"发送到设备",exact:true}).click();
  await page.getByRole('button',{name:'合成接收电脑 AAAAAA',exact:true}).click();
  await expect(page.getByRole('button',{name:'确认设备并发送',exact:true})).toBeEnabled();
  await expect(page.getByLabel('接收方地址',{exact:true})).toHaveValue('127.0.0.1:53317');
@@ -96,15 +92,13 @@ test('首次接收可以就地选择文件夹，选择后不会自动监听',asy
 test('首次确认设备先配对再发送，重新打开后记住设备',async({page})=>{
  await page.goto('/tests/harness.html?nearby');
  await page.getByText('Alpha.txt',{exact:true}).click();
- await page.getByRole('button',{name:'更多操作',exact:true}).click();
- await page.getByRole('menuitem',{name:'发送到设备',exact:true}).click();
+ await page.getByRole("button",{name:"发送到设备",exact:true}).click();
  await page.getByRole('button',{name:'合成接收电脑 AAAAAA',exact:true}).click();
  await page.getByRole('button',{name:'确认设备并发送',exact:true}).click();
  expect((await page.evaluate(()=>window.transferHarness.calls()))[0]).toBe('pair:127.0.0.1:53317');
  await page.reload();
  await page.getByText('Alpha.txt',{exact:true}).click();
- await page.getByRole('button',{name:'更多操作',exact:true}).click();
- await page.getByRole('menuitem',{name:'发送到设备',exact:true}).click();
+ await page.getByRole("button",{name:"发送到设备",exact:true}).click();
  await page.getByRole('button',{name:'合成接收电脑 AAAAAA 已配对',exact:true}).click();
  await expect(page.getByRole('button',{name:'发送文件',exact:true})).toBeEnabled();
 });

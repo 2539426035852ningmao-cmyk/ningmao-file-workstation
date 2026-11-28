@@ -31,6 +31,31 @@ test("小文件架只有一行主操作，搜索常驻并保留标题",async({pa
   await expect(page.locator("[data-item-id]")).toHaveCount(3);
 });
 
+test("在 420×520 从搜索到预览再发送，文件位置稳定",async({page})=>{
+  await page.setViewportSize({width:420,height:520});
+  await page.goto("/tests/harness.html?nearby");
+  const actions=page.getByRole("group",{name:"选中文件操作"});
+  await expect(actions).toBeHidden();
+  const search=page.getByRole("textbox",{name:"搜索文件",exact:true});
+  await search.fill("Alpha");
+  const file=page.getByRole("button",{name:"选择 Alpha.txt",exact:true});
+  const before=(await file.boundingBox())!;
+  await file.click();
+  await expect(actions.getByText("Alpha.txt",{exact:true})).toBeVisible();
+  const after=(await file.boundingBox())!;
+  expect(after.y).toBe(before.y);
+  await actions.getByRole("button",{name:"预览选中文件",exact:true}).press("Space");
+  const preview=page.getByRole("dialog",{name:"快速预览",exact:true});
+  await expect(preview.getByText("Alpha.txt",{exact:true})).toBeVisible();
+  await preview.getByRole("button",{name:"关闭预览"}).click();
+  await expect(file).toHaveAttribute("aria-pressed","true");
+  await actions.getByRole("button",{name:"发送到设备",exact:true}).press("Space");
+  const transfer=page.getByRole("dialog",{name:"文件互传",exact:true});
+  await expect(transfer.getByRole("tab",{name:"发送文件",exact:true})).toHaveAttribute("aria-selected","true");
+  await expect(transfer.getByRole("list",{name:"待发送文件"})).toContainText("Alpha.txt");
+  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual([]);
+});
+
 for(const [width,height] of [[340,320],[420,520],[640,720]])for(const theme of ["dark","light"]){
   test(`${width}×${height} ${theme} 文件区与菜单不溢出`,async({page})=>{
     await page.setViewportSize({width,height});await page.goto("/tests/harness.html");
@@ -44,6 +69,8 @@ for(const [width,height] of [[340,320],[420,520],[640,720]])for(const theme of [
       return {viewport:{width:innerWidth,height:innerHeight},fileHeight:area.height,headerHeight:header.height,columns:new Set(rows.filter(r=>r.top===rows[0].top).map(r=>r.left)).size,horizontalOverflow:document.documentElement.scrollWidth>innerWidth,filenameFont:getComputedStyle(document.querySelector(".asset-name")!).fontSize};
     });
     expect(geometry.horizontalOverflow).toBe(false);expect(geometry.headerHeight).toBe(48);
+    const title=page.getByRole("button",{name:"切换文件架"}).locator("span").first();
+    expect(await title.evaluate(element=>element.scrollWidth)).toBeLessThanOrEqual(await title.evaluate(element=>element.clientWidth));
     expect(geometry.fileHeight).toBeGreaterThan(height-150);expect(geometry.filenameFont).toBe("13px");
     if(width===420)expect(geometry.columns).toBe(3);if(width===340)expect(geometry.columns).toBe(2);
     await page.getByRole("button",{name:"更多操作",exact:true}).evaluate(n=>n.blur());await page.mouse.move(8,58);
@@ -95,7 +122,7 @@ test("最小窗口复制只显示短进度，取消、失败、离线和历史�
   await more(page,"添加文件");await expect(page.getByRole("alert")).toContainText("来源与已有目标均保留");
   await expect(page.locator(".status-toast")).toHaveCount(0,{timeout:500});
   await capture(page,"error-340");
-  await page.evaluate(()=>window.testHarness.offline(3));await more(page,"刷新文件状态");
+  await page.evaluate(()=>window.testHarness.offline(3));await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await expect(page.getByText("目录离线，记录已保留 恢复目录后刷新",{exact:true})).toHaveCount(0);await expect(page.getByRole("button",{name:"刷新当前文件架",exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await capture(page,"offline-error-340");
   await more(page,"任务记录");await expect(page.getByRole("dialog")).toContainText("已取消");
