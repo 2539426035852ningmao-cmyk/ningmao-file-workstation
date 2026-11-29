@@ -31,7 +31,7 @@ for(const width of [340,420,640])test(`场景面板 ${width} 固定底部并保�
   await page.getByRole("button",{name:"更多操作",exact:true}).click();
   await page.getByRole("menuitem",{name:"显示与整理",exact:true}).click();
   await expect(page.getByRole("menuitemradio",{name:"网格视图",exact:true})).toBeVisible();
-  await expect(page.getByRole("menuitem",{name:"账户 预留",exact:true})).toBeDisabled();
+  await expect(page.getByRole("menuitem",{name:/^(账户|升级).*预留/})).toHaveCount(0);
   await page.getByRole("menuitem",{name:"设置",exact:true}).click();
   await page.getByRole("menuitemradio",{name:"白色主题",exact:true}).click();
   await expect(page.locator("html")).toHaveClass(/light/);

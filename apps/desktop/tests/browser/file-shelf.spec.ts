@@ -85,7 +85,7 @@ test("引用、标签、失效状态、预览与移除语义",async({page})=>{
   await page.keyboard.press("Space");await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText("精选");
   await page.keyboard.press("Escape");await expect(page.getByRole("dialog")).not.toBeVisible();
-  await page.evaluate(()=>window.testHarness.missing(1));await more(page,"刷新文件状态");
+  await page.evaluate(()=>window.testHarness.missing(1));await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await expect(page.locator('[data-item-id="1"]')).toContainText("引用失效");
   await page.getByRole("button",{name:"选择 Alpha.txt",exact:true}).click();
   await expect(page.getByRole("button",{name:"拖出复制",exact:true})).toHaveCount(0);
@@ -158,13 +158,13 @@ test("手动排序中途反馈、持久顺序、深浅主题与窄窗详情",asy
 test("失效引用重新定位的取消、失败、成功、缩略图与重载",async({page})=>{
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/tests/harness.html");
-  await page.evaluate(()=>window.testHarness.image(1));await more(page,"刷新文件状态");
+  await page.evaluate(()=>window.testHarness.image(1));await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   const row=page.locator('[data-item-id="1"]');
   await expect(row.locator("img").last()).toBeVisible();
   const oldImage=await row.locator("img").last().getAttribute("src");
   await row.getByRole("button",{name:"选择 Alpha.png",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"标记精选",exact:true}).click();
-  await page.evaluate(()=>window.testHarness.missing(1));await more(page,"刷新文件状态");
+  await page.evaluate(()=>window.testHarness.missing(1));await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await row.getByRole("button",{name:"选择 Alpha.png",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"文件详情与预览",exact:true}).click();
   const dialog=page.getByRole("dialog");
@@ -192,14 +192,14 @@ test("失效引用重新定位的取消、失败、成功、缩略图与重载",
   await page.reload();
   await expect(page.getByRole("button",{name:"选择 已重新定位.png",exact:true})).toBeVisible();
   expect(await page.evaluate(()=>window.testHarness.calls())).not.toContain("remove:1");
-  await page.evaluate(()=>window.testHarness.missing(3));await more(page,"刷新文件状态");
+  await page.evaluate(()=>window.testHarness.missing(3));await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await page.getByRole("button",{name:"选择 Gamma.txt",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"文件详情与预览",exact:true}).click();
   await page.evaluate(()=>window.testHarness.failNextSnapshot("模拟刷新失败"));
   await page.getByRole("button",{name:"重新定位文件",exact:true}).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("引用已更新，但刷新失败");
   await expect(page.locator(".file-status")).not.toContainText("原引用未更改");
-  await page.keyboard.press("Escape");await more(page,"刷新文件状态");
+  await page.keyboard.press("Escape");await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await expect(page.getByRole("button",{name:"选择 已重新定位.txt",exact:true})).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -210,7 +210,7 @@ test("文件夹修复入口、正常引用和绑定目录边界",async({page})=>
   await page.getByRole("menuitem",{name:"文件详情与预览",exact:true}).click();
   await expect(page.getByRole("button",{name:"重新定位文件夹",exact:true})).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.evaluate(()=>window.testHarness.missing(2));await more(page,"刷新文件状态");
+  await page.evaluate(()=>window.testHarness.missing(2));await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await page.getByRole("button",{name:"选择 中文 文件.txt",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"文件详情与预览",exact:true}).click();
   await page.getByRole("button",{name:"重新定位文件夹",exact:true}).click();
@@ -221,7 +221,7 @@ test("文件夹修复入口、正常引用和绑定目录边界",async({page})=>
   await page.getByRole("menuitem",{name:"绑定文件夹",exact:true}).click();
   await more(page,"添加文件");
   await page.evaluate(()=>window.testHarness.complete());
-  await page.evaluate(()=>window.testHarness.missing(10));await more(page,"刷新文件状态");
+  await page.evaluate(()=>window.testHarness.missing(10));await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await page.getByRole("button",{name:"选择 新增文件 (1).txt",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:"文件详情与预览",exact:true}).click();
   await expect(page.getByRole("button",{name:"重新定位文件",exact:true})).toHaveCount(0);

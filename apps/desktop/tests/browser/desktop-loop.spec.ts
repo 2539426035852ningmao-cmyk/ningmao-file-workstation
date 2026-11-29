@@ -9,7 +9,7 @@ test("新建文件架后收起到真实桌面入口命令，已有内容保持",
 });
 test("跨架仅复制选中引用，来源和标签保留，排除绑定目录",async({page})=>{
   await page.goto("/tests/harness.html");await page.evaluate(()=>window.testHarness.tags(1,["精选"]));
-  await page.getByRole("button",{name:"更多操作",exact:true}).click();await (await sceneItem(page,"刷新文件状态")).click();
+  await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   await page.getByRole("button",{name:"选择 Alpha.txt",exact:true}).click();await page.getByRole("button",{name:"更多操作",exact:true}).click();await page.getByRole("menuitem",{name:"复制选中引用到其他架",exact:true}).click();
   const sheet=page.getByRole("dialog",{name:"复制引用到其他架",exact:true});await sheet.getByRole("combobox",{name:"目标文件架"}).selectOption("2");await sheet.getByRole("button",{name:"复制引用",exact:true}).click();await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("button",{name:"选择 Alpha.txt",exact:true})).toBeVisible();

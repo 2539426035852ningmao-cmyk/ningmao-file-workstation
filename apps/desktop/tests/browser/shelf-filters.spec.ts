@@ -54,7 +54,7 @@ test("异常引用保留，筛选隐藏的选择没有动作，切架和重载�
 test("刷新后已选标签消失仍显示原条件，无结果可明确清除",async({page})=>{
   await setup(page);let dialog=await openFilters(page);await dialog.getByRole("combobox",{name:"标签",exact:true}).selectOption("归档");await dialog.getByRole("button",{name:"查看结果",exact:true}).click();await expect.poll(()=>order(page)).toEqual([3]);
   await page.evaluate(()=>window.testHarness.tags(3,[]));
-  await page.getByRole("button",{name:"更多操作",exact:true}).click();await (await sceneItem(page,"刷新文件状态")).click();await expect(page.getByRole("heading",{name:"没有匹配的文件",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();await expect(page.getByRole("heading",{name:"没有匹配的文件",exact:true})).toBeVisible();
   dialog=await openFilters(page);await expect(dialog.getByRole("combobox",{name:"标签",exact:true})).toHaveValue("归档");await expect(dialog.getByRole("combobox",{name:"标签",exact:true}).locator('option:checked')).toHaveText("归档");
   await dialog.getByRole("button",{name:"重置筛选",exact:true}).click();await expect(dialog.getByRole("combobox",{name:"标签",exact:true})).toHaveValue("");await dialog.getByRole("button",{name:"查看结果",exact:true}).click();await expect.poll(()=>order(page)).toEqual([1,2,3,4,5,6,8]);
 });

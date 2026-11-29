@@ -65,7 +65,7 @@ test("自动排序与搜索、刷新兼容，相同值按名称及稳定ID排序
   await page.keyboard.press("Control+f");const input=page.getByRole("textbox",{name:"搜索文件",exact:true});await input.fill("素材");
   expect(await order(page)).toEqual([46,41,42]);await expect(page.locator(".drag-handle:enabled")).toHaveCount(0);await input.press("Escape");
   const before=await order(page);
-  await page.getByRole("button",{name:"更多操作",exact:true}).click();await (await sceneItem(page,"刷新文件状态")).click();
+  await page.getByRole("button",{name:"刷新当前文件架",exact:true}).click();
   expect(await order(page)).toEqual(before);
   const state=await page.evaluate(()=>JSON.parse(localStorage.getItem("test-state")!));
   state.items=[sample(52,"同名.txt","txt",3,10),sample(51,"同名.txt","txt",3,10)];

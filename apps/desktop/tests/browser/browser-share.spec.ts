@@ -3,8 +3,7 @@ import {test,expect} from '@playwright/test';
 test('浏览器分享仅在组件可用时出现，按素材ID创建且可停止',async({page})=>{
   await page.goto('/tests/harness.html?browser-share');
   await page.getByText('Alpha.txt',{exact:true}).click();
-  await page.getByRole('button',{name:'更多操作',exact:true}).click();
-  await page.getByRole('menuitem',{name:'发送到设备',exact:true}).click();
+  await page.getByRole("button",{name:"发送到设备",exact:true}).click();
   await page.getByRole('tab',{name:'发送文件',exact:true}).click();
   await page.getByText('浏览器分享测试（仅本机）',{exact:true}).click();
   await page.getByRole('button',{name:'创建浏览器分享',exact:true}).click();
