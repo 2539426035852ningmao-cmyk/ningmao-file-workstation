@@ -35,7 +35,8 @@ test("原生互传适配器按后端命令传递ID与地址",async({page})=>{
   ]);
 });
 
-test("文件互传默认关闭，显式开启并确认接收才提交",async({page})=>{
+test("文件互传默认关闭，显式开启并确认接收才提交",async({page},info)=>{
+  await page.setViewportSize({width:340,height:320});
   await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
   await page.addInitScript(()=>{
     const state=JSON.parse(localStorage.getItem("test-state")||"null")??{shelves:[{id:1,name:"灵感收集",kind:"persistent",root:null,available:true},{id:2,name:"本次中转",kind:"session",root:null,available:true}],items:[{id:1,name:"Alpha.txt",shelf_id:1,path:"SYNTHETIC/Alpha.txt",kind:"txt",bytes:200,modified:1,status:"normal",tags:[]},{id:2,name:"中文 文件.txt",shelf_id:1,path:"SYNTHETIC/中文 文件.txt",kind:"txt",bytes:200,modified:1,status:"normal",tags:[]},{id:3,name:"Gamma.txt",shelf_id:1,path:"SYNTHETIC/Gamma.txt",kind:"txt",bytes:200,modified:1,status:"normal",tags:[]}],jobs:[]};
@@ -58,11 +59,30 @@ test("文件互传默认关闭，显式开启并确认接收才提交",async({pa
   await panel.getByRole("button",{name:"复制指纹"}).click();
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe("a".repeat(64));
   await panel.getByRole("button",{name:"关闭文件互传",exact:true}).click();
-  await page.evaluate(()=>window.transferHarness.pending());
-  await expect(panel).toBeVisible();await expect(panel).toContainText("合成发送端");
-  await expect(panel).toContainText("中文 文件.txt");
-  await panel.getByRole("button",{name:"接受文件",exact:true}).click();
-  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual(["receive:3:127.0.0.1:0","decide:synthetic-batch:true"]);
+  await page.evaluate(()=>window.transferHarness.pending("synthetic-batch",16));
+  const request=panel.getByRole("region",{name:"待确认接收",exact:true});
+  await expect(request).toContainText("合成发送端");
+  await expect(request).toContainText("中文 文件.txt");
+  await expect(request.getByText("合成接收目录",{exact:true})).toBeInViewport({ratio:1});
+  const accept=panel.getByRole("button",{name:"接受文件",exact:true});
+  const refuse=panel.getByRole("button",{name:"拒绝接收",exact:true});
+  await expect(accept).toBeInViewport({ratio:1});
+  await expect(refuse).toBeInViewport({ratio:1});
+  await page.screenshot({path:info.outputPath("receive-request-340.png"),animations:"disabled"});
+  await request.getByRole("listitem").last().scrollIntoViewIfNeeded();
+  await expect(request.getByText("合成附件 15.txt",{exact:true})).toBeInViewport({ratio:1});
+  await expect(accept).toBeInViewport({ratio:1});
+  await expect(refuse).toBeInViewport({ratio:1});
+  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual(["receive:3:127.0.0.1:0"]);
+  await refuse.press("Enter");
+  await expect(panel.getByText("已拒绝接收",{exact:true})).toBeVisible();
+  await page.evaluate(()=>window.transferHarness.pending("real-retry"));
+  await accept.press("Enter");
+  await expect(panel.getByText("已同意接收",{exact:true})).toBeVisible();
+  await expect(panel.getByText("接收完成",{exact:true})).toHaveCount(0);
+  await panel.getByRole("button",{name:"查看任务记录",exact:true}).press("Enter");
+  await expect(page.getByRole("dialog",{name:"任务记录",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual(["receive:3:127.0.0.1:0","decide:synthetic-batch:false","decide:real-retry:true"]);
 });
 
 test("选中项发送使用固定ID，进度与取消等待以真实终态为准",async({page})=>{
