@@ -38,7 +38,7 @@ test('零选择可以直接返回选文件，测试分享默认收起',async({pa
  await page.getByRole('button',{name:'更多操作',exact:true}).click();
  await (await sceneItem(page,"文件互传")).click();
  await page.getByRole('tab',{name:'发送文件',exact:true}).click();
- await expect(page.getByText('1. 选择文件',{exact:true})).toBeVisible();
+ await expect(page.getByText(/先在文件架选择文件/)).toBeVisible();
  await expect(page.getByRole('button',{name:'创建浏览器分享',exact:true})).toBeHidden();
  await page.getByRole('button',{name:'返回文件架选文件',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'文件互传',exact:true})).toBeHidden();
@@ -53,6 +53,8 @@ test('连接信息一次粘贴填好地址指纹，不自动发送',async({page}
  await expect(page.getByLabel('证书指纹',{exact:true})).toHaveValue('a'.repeat(64));
  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual([]);
  await expect(page.getByRole('button',{name:'发送文件',exact:true})).toBeEnabled();
+ await page.getByLabel('粘贴对方的连接信息').press('Enter');
+ expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual([]);
  await page.getByLabel('粘贴对方的连接信息').clear();
  await expect(page.getByLabel('接收方地址',{exact:true})).toHaveValue('');
  await expect(page.getByLabel('证书指纹',{exact:true})).toHaveValue('');
@@ -68,12 +70,26 @@ test('找不到附近设备时可直接转到粘贴连接信息',async({page})=>
  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual([]);
 });
 
-test('附近设备单击选中后可发送，无需填写地址',async({page})=>{
+test('附近设备单击选中后可发送，无需填写地址',async({page},info)=>{
+ await page.setViewportSize({width:340,height:320});
  await page.goto('/tests/harness.html?nearby');
  await page.getByText('Alpha.txt',{exact:true}).click();
  await page.getByRole("button",{name:"发送到设备",exact:true}).click();
- await page.getByRole('button',{name:'合成接收电脑 AAAAAA',exact:true}).click();
- await expect(page.getByRole('button',{name:'确认设备并发送',exact:true})).toBeEnabled();
+ const panel=page.getByRole('dialog',{name:'文件互传',exact:true});
+ const device=panel.getByRole('button',{name:'合成接收电脑 AAAAAA',exact:true});
+ await device.click();
+ await expect(device).toHaveAttribute('aria-pressed','true');
+ const confirm=panel.getByRole('button',{name:'确认设备并发送',exact:true});
+ await expect(confirm).toBeEnabled();
+ await expect(confirm).toBeInViewport({ratio:1});
+ const confirmation=panel.getByRole('group',{name:'发送确认'});
+ await expect(confirmation).toContainText('合成接收电脑');
+ const code=confirmation.getByText('核对设备码 AAAAAA',{exact:true});
+ await expect(code).toBeInViewport({ratio:1});
+ expect(await code.evaluate(text=>text.scrollWidth<=text.clientWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('nearby-selected.png'),animations:'disabled'});
+ await panel.getByRole('tabpanel').evaluate(content=>content.scrollTop=content.scrollHeight);
+ await expect(confirm).toBeInViewport({ratio:1});
  await expect(page.getByLabel('接收方地址',{exact:true})).toHaveValue('127.0.0.1:53317');
  expect(await page.evaluate(()=>window.transferHarness.calls())).toEqual([]);
 });
