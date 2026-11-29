@@ -2,7 +2,7 @@ import {invoke} from "@tauri-apps/api/core";
 import {listen} from "@tauri-apps/api/event";
 import {buildDesktopWebRTCOffer,nativeWebTransferSource,type DesktopWebRTCOffer} from "./webTransferBackend";
 
-export type PendingTransfer={id:string;alias:string;files:{name:string;size:number}[];total:number};
+export type PendingTransfer={id:string;alias:string;files:{name:string;size:number}[]};
 export type TransferView={receiving:boolean;address:string|null;fingerprint:string|null;shelf_id:number|null;pending:PendingTransfer|null;sending:boolean};
 export type TransferProgress={job_id:number;phase:string;file_index:number;file_count:number;file_bytes:number;file_total:number;bytes:number;total:number};
 export type TransferResult={job_id:number;status:string;message:string;files:{index:number;status:string;bytes:number}[]};

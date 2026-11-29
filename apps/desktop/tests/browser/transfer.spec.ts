@@ -63,6 +63,7 @@ test("文件互传默认关闭，显式开启并确认接收才提交",async({pa
   const request=panel.getByRole("region",{name:"待确认接收",exact:true});
   await expect(request).toContainText("合成发送端");
   await expect(request).toContainText("中文 文件.txt");
+  await expect(request.getByText("672 B",{exact:true})).toBeVisible();
   await expect(request.getByText("合成接收目录",{exact:true})).toBeInViewport({ratio:1});
   const accept=panel.getByRole("button",{name:"接受文件",exact:true});
   const refuse=panel.getByRole("button",{name:"拒绝接收",exact:true});

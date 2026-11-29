@@ -94,7 +94,7 @@ window.transferHarness={reads:()=>({...transferReads}),calls:()=>transferCalls,w
   },
   pending:(id="synthetic-batch",count=1)=>{
     const files=Array.from({length:count},(_,index)=>({name:index?"合成附件 "+index+".txt":"中文 文件.txt",size:42}));
-    transferView.pending={id,alias:"合成发送端",files,total:count*42};
+    transferView.pending={id,alias:"合成发送端",files};
     transferEvents?.changed();
   },progress:value=>transferEvents?.progress(value),finish:(status,files=[{index:0,status:"completed",bytes:100},{index:1,status,bytes:64}])=>{transferView.sending=false;transferEvents?.changed();transferFinish?.({job_id:17,status,message:"受控接口终态",files});transferFinish=undefined;}};
 let wakeConfig=JSON.parse(localStorage.getItem("test-wake-shortcut")||'{"version":1,"enabled":true,"accelerator":"Ctrl+Alt+Space"}'),wakePaused=false,wakeAvailable=true;

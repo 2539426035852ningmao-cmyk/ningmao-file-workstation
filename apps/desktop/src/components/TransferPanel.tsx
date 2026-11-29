@@ -255,7 +255,10 @@ export function TransferPanel({backend,open,onOpenChange,initialMode,showAccount
             <h3>收到文件请求</h3>
             <p className="transfer-request-sender" title={pending.alias}>{pending.alias}</p>
           </div>
-          <div className="transfer-request-count"><span>{pending.files.length} 项</span><span>{sizes(pending.total)}</span></div>
+          <div className="transfer-request-count">
+            <span>{pending.files.length} 项</span>
+            <span>{sizes(pending.files.reduce((total,file)=>total+file.size,0))}</span>
+          </div>
         </div>
         <p className="transfer-request-location"><span>保存到</span><strong title={receiveShelf}>{receiveShelf}</strong></p>
         <ul className="transfer-files" aria-label="待接收文件">
